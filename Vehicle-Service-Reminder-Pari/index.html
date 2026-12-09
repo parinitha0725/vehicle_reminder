@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle Service Reminder System</title>
+<style>
+:root{
+  --bg:#eaeef2;--card:#fff;--ink:#14202b;--muted:#5d6b78;--line:#d5dce3;
+  --accent:#0f5f8a;--accent-ink:#fff;--ok:#157a3d;--soon:#a15c00;--over:#b42318;
+  --ok-bg:#e3f4e9;--soon-bg:#fdf0d5;--over-bg:#fde7e4;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#10171e;--card:#1a232c;--ink:#e8edf2;--muted:#9aa8b5;--line:#2c3945;
+  --accent:#5fb0e0;--accent-ink:#0b1620;--ok:#5fd48a;--soon:#f2b84b;--over:#ff8a7d;
+  --ok-bg:#16301f;--soon-bg:#3a2d10;--over-bg:#3d1a17;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:20px}
+h1{font-size:1.75rem;line-height:1.15;margin:0;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:var(--muted)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:6px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.danger{color:var(--over)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;border-left-width:6px}
+.stat b{font-size:1.8rem;display:block;line-height:1.1}
+.stat span{color:var(--muted);font-size:.9rem}
+.stat.over{border-left-color:var(--over)}.stat.soon{border-left-color:var(--soon)}.stat.ok{border-left-color:var(--ok)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
+.panel h2{margin:0 0 12px;font-size:1.1rem}
+form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--muted)}
+input,select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.actions{grid-column:1/-1;display:flex;gap:8px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.toolbar button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vehicle{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:12px;border-left-width:6px}
+.vehicle.over{border-left-color:var(--over)}.vehicle.soon{border-left-color:var(--soon)}.vehicle.ok{border-left-color:var(--ok)}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:start}
+.top h3{margin:0;font-size:1.15rem}
+.plate{color:var(--muted);font-size:.9rem}
+.badge{font-size:.85rem;font-weight:600;padding:3px 10px;border-radius:99px}
+.badge.over{background:var(--over-bg);color:var(--over)}
+.badge.soon{background:var(--soon-bg);color:var(--soon)}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin:12px 0}
+.facts div{font-size:.9rem;color:var(--muted)}.facts strong{display:block;color:var(--ink);font-size:1rem}
+.gauge{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.gauge i{display:block;height:100%;background:var(--ok)}
+.vehicle.soon .gauge i{background:var(--soon)}.vehicle.over .gauge i{background:var(--over)}
+.gauge-label{font-size:.85rem;color:var(--muted);margin:4px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.history{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font-size:.9rem}
+.history ul{margin:4px 0 0;padding-left:18px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:32px 16px;border:1px dashed var(--line);border-radius:8px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{display:grid;gap:12px}
+@media (max-width:560px){.stats{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){.gauge i{transition:width .4s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Vehicle service reminders</h1>
+      <p>Track every vehicle and see what needs servicing, by date or by distance.</p>
+    </div>
+    <div class="row">
+      <button id="notifyBtn" type="button">Turn on alerts</button>
+      <button id="toggleForm" type="button" class="primary">Add vehicle</button>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="Summary">
+    <div class="stat over"><b id="cOver">0</b><span>Overdue</span></div>
+    <div class="stat soon"><b id="cSoon">0</b><span>Due soon</span></div>
+    <div class="stat ok"><b id="cOk">0</b><span>Up to date</span></div>
+  </section>
+
+  <section class="panel" id="formPanel" hidden>
+    <h2>Add a vehicle</h2>
+    <form id="vForm" class="grid">
+      <label>Vehicle name<input name="name" required placeholder="Honda Activa"></label>
+      <label>Registration number<input name="plate" required placeholder="KA 19 AB 1234"></label>
+      <label>Type
+        <select name="type"><option>Two-wheeler</option><option>Car</option><option>Truck</option><option>Other</option></select>
+      </label>
+      <label>Current odometer (km)<input name="odo" type="number" min="0" required></label>
+      <label>Last service date<input name="lastDate" type="date" required></label>
+      <label>Odometer at last service (km)<input name="lastOdo" type="number" min="0" required></label>
+      <label>Service every (months)<input name="months" type="number" min="1" value="6" required></label>
+      <label>Service every (km)<input name="km" type="number" min="100" value="5000" required></label>
+      <div class="actions">
+        <button class="primary" type="submit">Save vehicle</button>
+        <button type="button" id="cancelForm">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="toolbar" role="group" aria-label="Filter vehicles">
+    <button type="button" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-filter="over" aria-pressed="false">Overdue</button>
+    <button type="button" data-filter="soon" aria-pressed="false">Due soon</button>
+    <button type="button" data-filter="ok" aria-pressed="false">Up to date</button>
+  </div>
+
+  <main id="list"></main>
+</div>
+
+<dialog id="serviceDlg">
+  <form method="dialog" id="serviceForm">
+    <h2 style="margin:0">Record a service</h2>
+    <label>Service date<input name="date" type="date" required></label>
+    <label>Odometer (km)<input name="odo" type="number" min="0" required></label>
+    <label>Work done<input name="note" placeholder="Oil change, chain lubrication"></label>
+    <label>Cost (₹)<input name="cost" type="number" min="0"></label>
+    <div class="row">
+      <button class="primary" type="submit">Save service</button>
+      <button type="button" id="cancelService">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const KEY = "vehicleServiceReminders.v1";
+const SOON_DAYS = 14, SOON_KM = 500;
+let vehicles = load();
+let filter = "all";
+let serviceId = null;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(vehicles)); } catch (e) { console.error(e); }
+}
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const parse = (s) => new Date(s + "T00:00:00");
+const fmt = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const km = (n) => Number(n).toLocaleString("en-IN") + " km";
+
+function analyse(v) {
+  const dueDate = parse(v.lastDate);
+  dueDate.setMonth(dueDate.getMonth() + Number(v.months));
+  const dueKm = Number(v.lastOdo) + Number(v.km);
+  const daysLeft = Math.round((dueDate - today()) / 86400000);
+  const kmLeft = dueKm - Number(v.odo);
+  let status = "ok";
+  if (daysLeft < 0 || kmLeft <= 0) status = "over";
+  else if (daysLeft <= SOON_DAYS || kmLeft <= SOON_KM) status = "soon";
+  const usedKm = (Number(v.odo) - Number(v.lastOdo)) / Number(v.km);
+  const totalDays = Number(v.months) * 30.4;
+  const usedDays = (today() - parse(v.lastDate)) / 86400000 / totalDays;
+  const pct = Math.max(0, Math.min(100, Math.round(Math.max(usedKm, usedDays) * 100)));
+  return { dueDate, dueKm, daysLeft, kmLeft, status, pct };
+}
+
+function whenText(a) {
+  const d = a.daysLeft < 0 ? Math.abs(a.daysLeft) + " days overdue" : a.daysLeft === 0 ? "due today" : a.daysLeft + " days left";
+  const k = a.kmLeft <= 0 ? km(Math.abs(a.kmLeft)) + " past limit" : km(a.kmLeft) + " left";
+  return d + " · " + k;
+}
+const label = { over: "Overdue", soon: "Due soon", ok: "Up to date" };
+
+function render() {
+  const items = vehicles.map((v) => ({ v, a: analyse(v) }));
+  $("#cOver").textContent = items.filter((i) => i.a.status === "over").length;
+  $("#cSoon").textContent = items.filter((i) => i.a.status === "soon").length;
+  $("#cOk").textContent = items.filter((i) => i.a.status === "ok").length;
+
+  const rank = { over: 0, soon: 1, ok: 2 };
+  const shown = items.filter((i) => filter === "all" || i.a.status === filter)
+    .sort((x, y) => rank[x.a.status] - rank[y.a.status] || x.a.daysLeft - y.a.daysLeft);
+
+  if (!shown.length) {
+    $("#list").innerHTML = '<div class="empty">' + (vehicles.length
+      ? "No vehicles match this filter."
+      : "No vehicles yet. Select “Add vehicle” to start tracking your first one.") + "</div>";
+    return;
+  }
+  $("#list").innerHTML = shown.map(({ v, a }) => {
+    const hist = (v.history || []).slice().reverse().slice(0, 5).map((h) =>
+      "<li>" + fmt(parse(h.date)) + " at " + km(h.odo) + (h.note ? " — " + esc(h.note) : "") + (h.cost ? " (₹" + Number(h.cost).toLocaleString("en-IN") + ")" : "") + "</li>").join("");
+    return `<article class="vehicle ${a.status}" data-id="${v.id}">
+      <div class="top">
+        <div><h3>${esc(v.name)}</h3><div class="plate">${esc(v.plate)} · ${esc(v.type)}</div></div>
+        <span class="badge ${a.status}">${label[a.status]}</span>
+      </div>
+      <div class="facts">
+        <div>Next service date<strong>${fmt(a.dueDate)}</strong></div>
+        <div>Next service at<strong>${km(a.dueKm)}</strong></div>
+        <div>Current odometer<strong>${km(v.odo)}</strong></div>
+        <div>Last serviced<strong>${fmt(parse(v.lastDate))}</strong></div>
+      </div>
+      <div class="gauge" role="img" aria-label="${a.pct}% of service interval used"><i style="width:${a.pct}%"></i></div>
+      <div class="gauge-label">${a.pct}% of interval used · ${whenText(a)}</div>
+      <div class="row">
+        <button class="primary" data-act="service">Mark as serviced</button>
+        <button data-act="odo">Update odometer</button>
+        <button class="danger" data-act="delete">Delete</button>
+      </div>
+      ${hist ? '<div class="history">Recent services<ul>' + hist + "</ul></div>" : ""}
+    </article>`;
+  }).join("");
+}
+
+// Add vehicle
+$("#toggleForm").onclick = () => { $("#formPanel").hidden = !$("#formPanel").hidden; };
+$("#cancelForm").onclick = () => { $("#formPanel").hidden = true; $("#vForm").reset(); };
+$("#vForm").onsubmit = (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  vehicles.push({ id: Date.now().toString(36), ...f, history: [] });
+  save(); render(); e.target.reset(); $("#formPanel").hidden = true;
+};
+
+// Filters
+document.querySelectorAll("[data-filter]").forEach((b) => b.onclick = () => {
+  filter = b.dataset.filter;
+  document.querySelectorAll("[data-filter]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  render();
+});
+
+// Card actions
+$("#list").onclick = (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const id = btn.closest(".vehicle").dataset.id;
+  const v = vehicles.find((x) => x.id === id);
+  if (btn.dataset.act === "delete") {
+    if (confirm("Delete " + v.name + " and its history?")) { vehicles = vehicles.filter((x) => x.id !== id); save(); render(); }
+  } else if (btn.dataset.act === "odo") {
+    const n = prompt("Current odometer reading (km):", v.odo);
+    if (n !== null && n !== "" && !isNaN(n) && Number(n) >= 0) { v.odo = Number(n); save(); render(); }
+  } else {
+    serviceId = id;
+    const f = $("#serviceForm");
+    f.date.value = iso(new Date());
+    f.odo.value = v.odo;
+    f.note.value = ""; f.cost.value = "";
+    $("#serviceDlg").showModal();
+  }
+};
+$("#cancelService").onclick = () => $("#serviceDlg").close();
+$("#serviceForm").onsubmit = (e) => {
+  const f = e.target, v = vehicles.find((x) => x.id === serviceId);
+  if (!v) return;
+  v.lastDate = f.date.value;
+  v.lastOdo = Number(f.odo.value);
+  v.odo = Math.max(Number(v.odo), Number(f.odo.value));
+  v.history = v.history || [];
+  v.history.push({ date: f.date.value, odo: Number(f.odo.value), note: f.note.value.trim(), cost: f.cost.value });
+  save(); render();
+};
+
+// Browser alerts
+function notifyDue() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  vehicles.forEach((v) => {
+    const a = analyse(v);
+    if (a.status !== "ok") new Notification(v.name + ": service " + (a.status === "over" ? "overdue" : "due soon"), { body: whenText(a) });
+  });
+}
+$("#notifyBtn").onclick = async () => {
+  if (!("Notification" in window)) { alert("This browser does not support notifications."); return; }
+  const p = await Notification.requestPermission();
+  $("#notifyBtn").textContent = p === "granted" ? "Alerts on" : "Alerts blocked";
+  notifyDue();
+};
+if ("Notification" in window && Notification.permission === "granted") { $("#notifyBtn").textContent = "Alerts on"; notifyDue(); }
+
+render();
+</script>
+</body>
+</html>
